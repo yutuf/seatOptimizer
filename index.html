@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom Seating Optimizer - AI-Powered Seating Arrangement</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>🎓 Oturma Düzeni Önerici</h1>
+            <p>Ders için en uygun oturma planını üretin</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content two-col">
+            <!-- Sol kolon: Öğrenci listesi -->
+            <section class="student-list-section side-panel" id="studentListSection">
+                <h2>Öğrenciler</h2>
+                <div class="student-list" id="studentList">
+                    <p class="no-students">Henüz öğrenci eklenmedi.</p>
+                </div>
+            </section>
+
+            <!-- Öğretmen Yerleşimi (Arrange Mode - gizli) -->
+            <section class="input-section" id="arrangeSection" style="display:none;">
+                <h2>🏫 Öğretmen Yerleşimi (Düzen Oluştur)</h2>
+                <div class="arrange-controls">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="levelSelect">Sınıf Düzeyi</label>
+                            <select id="levelSelect">
+                                <option value="ortaokul">Ortaokul</option>
+                                <option value="lise">Lise</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="benchTypeSelect">Sıra Tipi</label>
+                            <select id="benchTypeSelect">
+                                <option value="ikili">İkili Sıra (2 kişilik)</option>
+                                <option value="tekli">Tekli Sıra</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Satır x Sütun</label>
+                            <div class="rows-cols">
+                                <input type="number" id="rowsInput" min="1" max="10" value="5" />
+                                <span>x</span>
+                                <input type="number" id="colsInput" min="1" max="10" value="5" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="arrange-buttons">
+                        <button type="button" class="btn btn-primary" onclick="arrangeRebuild()">Düzeni Oluştur</button>
+                        <button type="button" class="btn btn-secondary" onclick="arrangeClear()">Temizle</button>
+                        <button type="button" class="btn btn-success" onclick="arrangeAutoFill()">Otomatik Doldur (Satır)</button>
+                        <button type="button" class="btn btn-primary" onclick="arrangeExport()">Dışa Aktar (JSON)</button>
+                    </div>
+                </div>
+                <div class="arrange-container">
+                    <div class="student-pool" id="studentPool"></div>
+                    <div class="arrange-grid" id="arrangeGrid"></div>
+                </div>
+            </section>
+            <!-- Sağ kolon başlangıcı -->
+            <div class="right-panel">
+            <!-- Classroom Setup (üstte) -->
+            <section class="classroom-section" id="classroomSection">
+                <h2>Sınıf Ayarları</h2>
+                <div class="classroom-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="classroomLayout">Sınıf Düzeni</label>
+                            <select id="classroomLayout" required>
+                                <option value="rows">Sıralar</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="optimizationPriority">Öncelik</label>
+                            <select id="optimizationPriority" required>
+                                <option value="">Seçin</option>
+                                <option value="academic">Akademik</option>
+                                <option value="social">Sosyal Uyum</option>
+                                <option value="behavioral">Davranış</option>
+                                <option value="balanced">Dengeli</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Sınıf Düzeyi</label>
+                            <select id="levelSetting">
+                                <option value="ortaokul">Ortaokul</option>
+                                <option value="lise">Lise</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Sıra Tipi</label>
+                            <select id="benchTypeSetting">
+                                <option value="ikili">İkili Sıra</option>
+                                <option value="tekli">Tekli Sıra</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Arkadaş Yan Yana Üst Sınır (%)</label>
+                            <input type="number" id="friendCapSetting" min="0" max="100" value="25">
+                        </div>
+                        <div class="form-group">
+                            <label>Ağırlıklar (α, β, γ, κ, τ)</label>
+                            <input type="text" id="weightsSetting" value="1.0,0.4,0.2,0.6,0.3" placeholder="1.0,0.4,0.2,0.6,0.3">
+                        </div>
+                    </div>
+
+                    <div class="optimization-buttons">
+                        <button type="button" class="btn btn-success" onclick="optimizeSeating()">Oturmayı Optimize Et</button>
+                        <button type="button" class="btn btn-secondary" onclick="runEvaluation()">Değerlendir (Rastgele Karşılaştır)</button>
+                    </div>
+                    <small class="ai-note">Ayarları düzenleyin, oturmayı optimize edin ve değerlendirin.</small>
+                </div>
+            </section>
+
+            <!-- Öğrenci Bilgileri (ayarların altında) -->
+            <section class="input-section" id="studentInput">
+                <h2>Öğrenci Bilgileri</h2>
+                
+                <!-- CSV Import Section -->
+                <div class="csv-import-section">
+                    <h3>Hızlı İçe Aktarma</h3>
+                    <div class="form-group">
+                        <label for="csvFile">Sınıf Listesi (CSV/Excel):</label>
+                        <input type="file" id="csvFile" accept=".csv,.xlsx,.xls" />
+                        <small>Alanlar: Ad Soyad, Akademik Düzey, Hareket İhtiyacı, Davranış Tipi, Özel Gereksinim</small>
+                    </div>
+                    <button type="button" class="btn btn-success" onclick="importCSV()">Öğrencileri İçe Aktar</button>
+                    
+                    <div class="divider">
+                        <span>OR</span>
+                    </div>
+                </div>
+
+                <!-- Manual Input Section -->
+                <div class="manual-input-section">
+                    <h3>Manuel Ekle</h3>
+                    <div class="student-form">
+                        <div class="form-group">
+                            <label for="studentName">Öğrenci Adı:</label>
+                            <input type="text" id="studentName" placeholder="Öğrenci adını girin" required>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="movementNeeds">Hareket İhtiyacı:</label>
+                                <select id="movementNeeds" required>
+                                    <option value="">Seçin</option>
+                                    <option value="high">Yüksek (DEHB, hareketli)</option>
+                                    <option value="moderate">Orta</option>
+                                    <option value="low">Düşük</option>
+                                    <option value="very_low">Çok Düşük</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="academicLevel">Akademik Düzey:</label>
+                                <select id="academicLevel" required>
+                                    <option value="">Seçin</option>
+                                    <option value="high">Yüksek</option>
+                                    <option value="above_average">Ortalama Üstü</option>
+                                    <option value="average">Ortalama</option>
+                                    <option value="below_average">Ortalama Altı</option>
+                                    <option value="struggling">Zorlanıyor</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="behaviorType">Davranış Tipi:</label>
+                                <select id="behaviorType" required>
+                                    <option value="">Seçin</option>
+                                    <option value="quiet">Sessiz/Odaklı</option>
+                                    <option value="active">Aktif/Katılımcı</option>
+                                    <option value="disruptive">Dikkat Dağıtan</option>
+                                    <option value="leader">Lider</option>
+                                    <option value="follower">Takipçi</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="specialNeeds">Özel Gereksinim:</label>
+                                <select id="specialNeeds">
+                                    <option value="none">Yok</option>
+                                    <option value="adhd">DEHB</option>
+                                    <option value="anxiety">Anksiyete</option>
+                                    <option value="vision">Görme</option>
+                                    <option value="hearing">İşitme</option>
+                                    <option value="mobility">Hareket Kısıtı</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="friends">Yan Yana Olmasını İstediği (virgülle):</label>
+                            <input type="text" id="friends" placeholder="Örn: Ahmet, Ayşe">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="avoidStudents">Yan Yana Olmaması Gereken (virgülle):</label>
+                            <input type="text" id="avoidStudents" placeholder="Örn: Mehmet, Can">
+                        </div>
+
+                        <button type="button" class="btn btn-primary" onclick="addStudent()">Öğrenci Ekle</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Results Section -->
+            <section class="results-section" id="resultsSection" style="display: none;">
+                <h2>En İyi Oturma Düzeni</h2>
+                <div class="results-container">
+                    <div class="classroom-visualization" id="classroomVisualization">
+                        <!-- Dynamic seating chart will be generated here -->
+                    </div>
+                    
+                    <div class="optimization-metrics">
+                        <h3>Optimizasyon Metrikleri</h3>
+                        <div class="metrics-grid">
+                            <div class="metric">
+                                <span class="metric-label">Akademik Denge:</span>
+                                <span class="metric-value" id="academicBalance">-</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Sosyal Uyum:</span>
+                                <span class="metric-value" id="socialCompatibility">-</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Davranış Uyumu:</span>
+                                <span class="metric-value" id="behavioralHarmony">-</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Genel Skor:</span>
+                                <span class="metric-value" id="overallScore">-</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">SN Uygunluk:</span>
+                                <span class="metric-value" id="kpiSnOk">-</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Arkadaş Oranı:</span>
+                                <span class="metric-value" id="kpiFriend">-</span>
+                            </div>
+                            <div class="metric">
+                                <span class="metric-label">Kaçın İhlali:</span>
+                                <span class="metric-value" id="kpiAvoid">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="action-buttons">
+                    <button type="button" class="btn btn-secondary" onclick="exportResults()">Sonuçları Dışa Aktar</button>
+                    <button type="button" class="btn btn-primary" onclick="resetForm()">Baştan Başla</button>
+                </div>
+            </section>
+            </div>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
